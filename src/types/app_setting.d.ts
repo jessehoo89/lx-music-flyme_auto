@@ -42,6 +42,11 @@ declare global {
       'common.autoHidePlayBar': boolean
 
       /**
+       * 是否禁用启动时检查更新（车机版）
+       */
+      'common.isDisableUpdateCheck': boolean
+
+      /**
        * 抽屉组件弹出方向
        */
       'common.drawerLayoutPosition': 'left' | 'right'

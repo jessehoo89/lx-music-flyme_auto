@@ -7,6 +7,7 @@ const defaultSetting: LX.AppSetting = {
   'common.shareType': 'system',
   'common.isAgreePact': false,
   'common.autoHidePlayBar': true,
+  'common.isDisableUpdateCheck': false,
   'common.drawerLayoutPosition': 'left',
   'common.homePageScroll': true,
   'common.allowProgressBarSeek': true,

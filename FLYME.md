@@ -49,6 +49,16 @@
 
 > 注意：换包名后需要在车机媒体中心的音源列表里重新选择一次本应用。
 
+## 更新方式
+
+车机端不开放第三方应用安装，只有 adb 通道，因此本分支**不在应用内下载或安装 APK**：
+
+- 更新检查读取本仓库的 `publish/car-version.json`，按 `versionCode` 比较新旧，不会再把上游版本当成自己的更新。
+- 发现新版本时只展示更新说明，实际安装仍走飞谧车机助手（手机端「选择本地 APK 安装」）或 `adb install --user <用户ID> -r`。
+- 更新弹窗可「忽略此版本」或「不再提示」；后者会关闭启动检查，可在「设置 → 软件更新」重新开启，也可在那里手动检查。
+
+发版时需要同步更新 `publish/car-version.json` 的 `version` / `versionCode` / `desc`，并递增 `package.json` 的 `versionCode`；两者不一致会导致更新提示不准确。清单经 jsDelivr 分发，更新后可能有缓存延迟。
+
 ## 许可
 
 Apache License 2.0，详见 `LICENSE`。

@@ -1,18 +1,19 @@
 import { useMemo, useState, useEffect, memo } from 'react'
 import { View, ScrollView } from 'react-native'
 
-import { compareVer, sizeFormate } from '@/utils'
+import { compareVer } from '@/utils'
 
 import Button from '@/components/common/Button'
-import { updateApp } from '@/utils/version'
-import { createStyle } from '@/utils/tools'
+import { createStyle, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { type VersionInfo } from '@/store/version/state'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
-import { useVersionDownloadProgressUpdated, useVersionInfo, useVersionInfoIgnoreVersionUpdated } from '@/store/version/hook'
+import { useVersionInfo, useVersionInfoIgnoreVersionUpdated } from '@/store/version/hook'
 import ModalContent from './ModalContent'
-import { checkUpdate, downloadUpdate, hideModal, setIgnoreVersion } from '@/core/version'
+import { checkUpdate, hideModal, setIgnoreVersion } from '@/core/version'
+import { updateSetting } from '@/core/common'
+import { versionCode as currentVersionCode } from '../../../package.json'
 
 const VersionItem = ({ version, desc }: VersionInfo) => {
   return (
@@ -32,8 +33,10 @@ const Content = memo(({ title, newVersionInfo }: {
   const history = useMemo(() => {
     if (!newVersionInfo?.history) return []
     let arr = []
-    for (const ver of newVersionInfo?.history) {
-      if (compareVer(currentVer, ver.version) < 0) arr.push(ver)
+    for (const ver of newVersionInfo.history) {
+      if (ver.versionCode != null) {
+        if (ver.versionCode > currentVersionCode) arr.push(ver)
+      } else if (compareVer(currentVer, ver.version) < 0) arr.push(ver)
     }
     return arr
   }, [newVersionInfo])
@@ -42,7 +45,7 @@ const Content = memo(({ title, newVersionInfo }: {
     <View style={styles.main}>
       <Text style={styles.title}>{title}</Text>
       <ScrollView style={styles.content} keyboardShouldPersistTaps={'always'}>
-        <Text style={styles.label}>{t('version_label_latest_ver')}{newVersionInfo?.version}</Text>
+        <Text style={styles.label}>{t('version_label_latest_ver')}{newVersionInfo?.version ?? '-'}</Text>
         <Text style={styles.label}>{t('version_label_current_ver')}{currentVer}</Text>
         {
           newVersionInfo?.desc
@@ -78,99 +81,57 @@ const VersionModal = ({ componentId }: { componentId: string }) => {
   const theme = useTheme()
   const t = useI18n()
   const versionInfo = useVersionInfo()
-  const progress = useVersionDownloadProgressUpdated()
   const ignoreVersion = useVersionInfoIgnoreVersionUpdated()
-  const [ignoreBtn, setIgnoreBtn] = useState({ text: t('version_btn_ignore'), show: true, disabled: false })
-  const [closeBtnText, setCloseBtnText] = useState(t('version_btn_close'))
-  const [confirmBtn, setConfirmBtn] = useState({ text: '', show: true, disabled: false })
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(t('setting_version'))
   const [tip, setTip] = useState('')
+  const [showIgnore, setShowIgnore] = useState(false)
+  const [showRetry, setShowRetry] = useState(false)
 
+  const hasNewVersion = !versionInfo.isLatest && !versionInfo.isUnknown && versionInfo.newVersion != null
+  const ignored = hasNewVersion && ignoreVersion == String(versionInfo.newVersion!.versionCode)
 
   useEffect(() => {
-    let ignoreBtnConfig = { ...ignoreBtn }
-    if (versionInfo.isLatest) {
+    if (versionInfo.isUnknown || versionInfo.status == 'error') {
+      setTitle(t('version_title_failed'))
+      setTip(t('version_tip_failed'))
+      setShowIgnore(false)
+      setShowRetry(true)
+    } else if (versionInfo.status == 'checking') {
+      setTitle(t('version_title_checking'))
+      setTip(t('version_tip_checking'))
+      setShowIgnore(false)
+      setShowRetry(false)
+    } else if (versionInfo.isLatest) {
       setTitle(t('version_title_latest'))
-      setTip('')
-      ignoreBtnConfig.show = false
-      setConfirmBtn({ text: t('version_btn_new'), show: false, disabled: true })
-      setCloseBtnText(t('version_btn_close'))
-    } else if (versionInfo.isUnknown) {
-      setTitle(t('version_title_unknown'))
-      setTip(t('version_tip_unknown'))
-      ignoreBtnConfig.show = false
-      setConfirmBtn({ text: t('version_btn_failed'), show: true, disabled: false })
-      setCloseBtnText(t('version_btn_close'))
+      setTip(t('version_tip_latest'))
+      setShowIgnore(false)
+      setShowRetry(false)
+    } else if (hasNewVersion) {
+      setTitle(t('version_title_new'))
+      setTip(t('version_tip_car_install'))
+      setShowIgnore(true)
+      setShowRetry(false)
     } else {
-      switch (versionInfo.status) {
-        case 'downloading':
-          setTitle(t('version_title_new'))
-          setTip(t('version_btn_downloading', {
-            total: sizeFormate(progress.total),
-            current: sizeFormate(progress.current),
-            progress: progress.total ? (progress.current / progress.total * 100).toFixed(2) : '0',
-          }))
-          if (ignoreBtnConfig.show) ignoreBtnConfig.show = false
-          if (!confirmBtn.disabled) setConfirmBtn({ text: t('version_btn_update'), show: true, disabled: true })
-          setCloseBtnText(t('version_btn_min'))
-          break
-        case 'downloaded':
-          setTitle(t('version_title_update'))
-          setTip('')
-          if (ignoreBtnConfig.show) ignoreBtnConfig.show = false
-          setConfirmBtn({ text: t('version_btn_update'), show: true, disabled: false })
-          setCloseBtnText(t('version_btn_close'))
-          break
-        case 'checking':
-          setTitle(t('version_title_checking'))
-          setTip('')
-          ignoreBtnConfig.show = false
-          setConfirmBtn({ text: t('version_btn_new'), show: false, disabled: true })
-          setCloseBtnText(t('version_btn_close'))
-          break
-        case 'error':
-          setTitle(t('version_title_failed'))
-          setTip(t('version_tip_failed'))
-          ignoreBtnConfig.show = true
-          ignoreBtnConfig.disabled = false
-          setConfirmBtn({ text: t('version_btn_failed'), show: true, disabled: false })
-          setCloseBtnText(t('version_btn_close'))
-          break
-        // case 'idle':
-        //   break
-        default:
-          setTitle(t('version_title_new'))
-          setTip('')
-          ignoreBtnConfig.show = true
-          ignoreBtnConfig.disabled = false
-          setConfirmBtn({ text: t('version_btn_new'), show: true, disabled: false })
-          // setTip(t('version_btn_new'))
-          setCloseBtnText(t('version_btn_close'))
-          break
-      }
+      setTitle(t('setting_version'))
+      setTip(t('version_tip_not_checked'))
+      setShowIgnore(false)
+      setShowRetry(false)
     }
-    ignoreBtnConfig.text = t(ignoreVersion == versionInfo.newVersion?.version ? 'version_btn_ignore_cancel' : 'version_btn_ignore')
-    setIgnoreBtn(ignoreBtnConfig)
+  }, [t, versionInfo, hasNewVersion])
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, versionInfo, ignoreVersion, progress])
-
-  const handleCancel = () => {
+  const handleClose = () => {
     hideModal(componentId)
   }
   const handleIgnore = () => {
-    setIgnoreVersion(ignoreVersion != versionInfo.newVersion!.version ? versionInfo.newVersion!.version : null)
-    // handleCancel()
+    setIgnoreVersion(ignored ? null : String(versionInfo.newVersion!.versionCode))
   }
-
-  const handleConfirm = () => {
-    if (versionInfo.isLatest || versionInfo.isUnknown) {
-      void checkUpdate()
-    } else if (versionInfo.status == 'downloaded') {
-      void updateApp()
-    } else if (versionInfo.status == 'idle' || versionInfo.status == 'error') {
-      downloadUpdate()
-    }
+  const handleDisable = () => {
+    updateSetting({ 'common.isDisableUpdateCheck': true })
+    toast(t('version_tip_disabled'))
+    hideModal(componentId)
+  }
+  const handleRetry = () => {
+    void checkUpdate({ manual: true })
   }
 
   return (
@@ -179,26 +140,35 @@ const VersionModal = ({ componentId }: { componentId: string }) => {
       { tip.length ? <Text style={styles.tip} color={theme['c-primary-font']}>{tip}</Text> : null }
       <View style={styles.btns}>
         {
-          ignoreBtn.show
+          showIgnore
             ? (
-                <Button disabled={ignoreBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleIgnore}>
-                  <Text color={theme['c-button-font']}>{ignoreBtn.text}</Text>
+                <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleIgnore}>
+                  <Text color={theme['c-button-font']}>{t(ignored ? 'version_btn_ignore_cancel' : 'version_btn_ignore')}</Text>
                 </Button>
               )
             : null
         }
-        <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
-          <Text color={theme['c-button-font']}>{closeBtnText}</Text>
-        </Button>
         {
-          confirmBtn.show
+          hasNewVersion
             ? (
-                <Button disabled={confirmBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleConfirm}>
-                  <Text color={theme['c-button-font']}>{confirmBtn.text}</Text>
+                <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleDisable}>
+                  <Text color={theme['c-button-font']}>{t('version_btn_disable_check')}</Text>
                 </Button>
               )
             : null
         }
+        {
+          showRetry
+            ? (
+                <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleRetry}>
+                  <Text color={theme['c-button-font']}>{t('version_btn_failed')}</Text>
+                </Button>
+              )
+            : null
+        }
+        <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleClose}>
+          <Text color={theme['c-button-font']}>{t('version_btn_close')}</Text>
+        </Button>
       </View>
     </ModalContent>
   )
@@ -260,4 +230,3 @@ const styles = createStyle({
 })
 
 export default VersionModal
-

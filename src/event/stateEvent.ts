@@ -106,10 +106,6 @@ export class StateEvent extends Event {
     this.emit('versionInfoIgnoreVersionUpdated', version)
   }
 
-  versionDownloadProgressUpdated(progress: VersionState['progress']) {
-    this.emit('versionDownloadProgressUpdated', progress)
-  }
-
   componentIdsUpdated(ids: CommonState['componentIds']) {
     this.emit('componentIdsUpdated', ids)
   }
