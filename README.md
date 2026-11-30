@@ -14,7 +14,9 @@
 MediaSession 再转发给媒体中心——数据要绕 500ms 防抖、Bridge 往返与图片解码，封面和播放状态有明显延迟，
 暂停与切歌也常常对不上。
 
-这个分支把接入层直接做进 LX Music 本身，**不再需要额外的车机助手 APK**。
+这个分支把接入层直接做进 LX Music 本身，**不再需要额外的音源代理 App**；装车仍可借助
+[飞谧车机助手](https://github.com/jessehoo89/feimi-carhelper) 完成 ADB 安装与屏幕空间授权
+（该工具的媒体中心音源代理已移除）。
 
 ## 主要改动
 
@@ -28,6 +30,19 @@ MediaSession 再转发给媒体中心——数据要绕 500ms 防抖、Bridge �
 逐条实现细节、踩过的坑与实机验证清单都记在 **[FLYME.md](FLYME.md)**。
 
 ## 安装
+
+### 推荐：用飞谧车机助手安装
+
+[飞谧车机助手](https://github.com/jessehoo89/feimi-carhelper) 是配套的第三方装机工具，负责 ADB 连接、
+把 APK 装到指定屏幕空间、装后授权与空间管理；它不再包含媒体中心音源代理，媒体中心接入由本分支自己完成。
+
+1. 在手机安装 [feimi-phone.apk](https://github.com/jessehoo89/feimi-carhelper/releases/latest/download/feimi-phone.apk)（唯一交付包，车机端已内置）。
+2. 手机连车机热点，点「一键连接车机」，按提示完成 ADB 授权。
+3. 在「安装与配置车机端」页的「其他应用」里选择「选择本地 APK 安装」，选中本仓库 Release 下载的
+   `lx-music-mobile-v1.9.2-universal.apk`，并选择目标屏幕空间（多用户车机就是对应 `--user`）。
+4. 装好后在车机媒体中心的音源列表里重新选择一次本应用。
+
+### 手动 adb 安装
 
 ```bash
 adb install --user <用户ID> -r lx-music-mobile-v1.9.2-universal.apk
