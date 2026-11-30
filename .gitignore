@@ -68,6 +68,7 @@ buck-out/
 /coverage
 
 # ---- flyme_auto: Android SDK / Gradle 构建产物 ----
+/android/sdk
 /android/sdk/
 /android/local.properties
 /android/.gradle/
@@ -76,6 +77,7 @@ buck-out/
 /android/app/release/
 /android/.cxx/
 /android/captures/
+/dist/
 *.apk
 *.aab
 *.ap_
