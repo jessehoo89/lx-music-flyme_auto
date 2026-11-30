@@ -9,6 +9,15 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 > 本文件同时记录上游 LX Music 移动版与**车机适配分支（flyme_auto）**的变更。
 > `[Car]` 开头的条目是本分支的改动，按时间倒序排在文件最前；其下为上游原版记录，未做改动。
 
+## [Car] 2026-11-30 — 合并上游 v1.9.4，更新提示改为车机模式
+
+### 变更
+
+- 合并上游 LX Music v1.9.3 / v1.9.4，版本号随上游升至 `1.9.4`，`versionCode` 81 → 82。
+- 更新检查不再读取上游版本源，改为本仓库 `publish/car-version.json`，按 `versionCode` 比较新旧，避免上游发版导致车机版误报。
+- 车机端只允许 adb 安装，应用内不再下载与安装 APK；发现有新版时只展示更新说明，并提示用飞谧车机助手或 adb 安装本仓库 Releases 的 universal 包。
+- 更新弹窗新增「忽略此版本」与「不再提示」；设置 → 软件更新保留说明入口，并提供「启动时检查更新」开关与手动检查按钮。
+
 ## [Car] 2026-11-10 — 车机 UI 第四、五轮（实车验证通过）
 
 ### 新增
@@ -66,6 +75,22 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 - `applicationId` 改为 `cn.toside.music.mobile.flyme`，与官方版共存、互不影响。
 - 移除桌面歌词的入口、播放详情页开关与初始化逻辑；歌词数据通道保留。
+## [1.9.4](https://github.com/lyswhut/lx-music-mobile/compare/v1.9.3...v1.9.4) - 2026-11-29
+
+### 修复
+
+- 修复音频卸载功能在启动程序后置为关闭的问题（#1225）
+
+## [1.9.3](https://github.com/lyswhut/lx-music-mobile/compare/v1.9.2...v1.9.3) - 2026-11-28
+
+### 修复
+
+- 修复某些歌词时间标签解析错误的问题
+
+### 变更
+
+- 由于音频卸载功能在某些设备上遇到问题，该版本开始将禁用音频卸载，若它在你的设备上没有遇到播放问题，可以再次手动启用
+- 修复 wy 歌单无法加载的问题
 
 ## [1.9.2](https://github.com/lyswhut/lx-music-mobile/compare/v1.9.1...v1.9.2) - 2026-10-30
 

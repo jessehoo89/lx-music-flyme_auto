@@ -4,11 +4,6 @@ const { UtilsModule } = NativeModules
 
 export const exitApp = UtilsModule.exitApp
 
-export const getSupportedAbis = UtilsModule.getSupportedAbis
-
-export const installApk = (filePath: string, fileProviderAuthority: string) => UtilsModule.installApk(filePath, fileProviderAuthority)
-
-
 export const screenkeepAwake = () => {
   if (global.lx.isScreenKeepAwake) return
   global.lx.isScreenKeepAwake = true

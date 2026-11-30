@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.1',
+  version: '2.2',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -7,6 +7,7 @@ const defaultSetting: LX.AppSetting = {
   'common.shareType': 'system',
   'common.isAgreePact': false,
   'common.autoHidePlayBar': true,
+  'common.isDisableUpdateCheck': false,
   'common.drawerLayoutPosition': 'left',
   'common.homePageScroll': true,
   'common.allowProgressBarSeek': true,
