@@ -2,10 +2,10 @@
 
 <h1 align="center">LX Music 车机版（flyme_auto）</h1>
 
-<p align="center">基于上游 LX Music 移动版 v1.9.2 的 Flyme Auto 车机适配分支</p>
+<p align="center">基于上游 LX Music 移动版的领克 900 Flyme Auto 车机适配分支</p>
 
 > **这不是 LX Music 官方仓库。** 上游项目是 [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile)。
-> 本仓库只针对特定车机做适配，不向上游提交 PR，也不会被上游合并。
+> 本仓库只针对领克900车机做适配，不向上游提交 PR，也不会被上游合并。
 
 ## 为什么要单独做一个分支
 
