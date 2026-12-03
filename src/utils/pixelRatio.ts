@@ -34,7 +34,7 @@ let screenPxH = PixelRatio.getPixelSizeForLayoutSize(screenH)
 // 容器/图标会撞到 3.1 倍上限，而文字只有 1.3 倍上限，视觉上「图标大、字小」。
 // 车机版把两者收敛到接近的系数；手机端保持上游原有取值不变。
 const shortSideDp = Math.min(size.width, size.height)
-const isCarScreen = shortSideDp >= 600 && pixelRatio <= 1.5
+export const isCarScreen = shortSideDp >= 600 && pixelRatio <= 1.5
 const SCALE_MAX = isCarScreen ? 2.6 : 3.1
 const TEXT_SCALE_MAX = isCarScreen ? 2.2 : 1.3
 

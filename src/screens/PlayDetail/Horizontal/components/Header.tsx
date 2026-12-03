@@ -6,6 +6,7 @@ import { Icon } from '@/components/common/Icon'
 import { pop } from '@/navigation'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
+import { useSettingValue } from '@/store/setting/hook'
 import Text from '@/components/common/Text'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT as _HEADER_HEIGHT, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
@@ -19,12 +20,13 @@ export const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
 const Title = () => {
   const theme = useTheme()
   const musicInfo = usePlayerMusicInfo()
-
+  const lrcFontSize = useSettingValue('playDetail.horizontal.style.lrcFontSize')
+  const fontSize = lrcFontSize / 10
 
   return (
     <View style={styles.titleContent}>
-      <Text numberOfLines={1} style={styles.title} size={16}>{musicInfo.name}</Text>
-      <Text numberOfLines={1} style={styles.titleSub} size={12} color={theme['c-font-label']}>{musicInfo.singer}</Text>
+      <Text numberOfLines={1} style={styles.title} size={fontSize}>{musicInfo.name}</Text>
+      <Text numberOfLines={1} style={styles.titleSub} size={fontSize} color={theme['c-font-label']}>{musicInfo.singer}</Text>
     </View>
   )
 }

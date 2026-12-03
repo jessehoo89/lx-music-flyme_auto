@@ -8,6 +8,7 @@ import PlayInfo from './components/PlayInfo'
 import ControlBtn from './components/ControlBtn'
 import { createStyle } from '@/utils/tools'
 // import { useSettingValue } from '@/store/setting/hook'
+import { isCarScreen } from '@/utils/pixelRatio'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 
@@ -66,9 +67,13 @@ const styles = createStyle({
   },
   center: {
     flexDirection: 'column',
+    justifyContent: isCarScreen ? 'flex-start' : undefined,
     flexGrow: 1,
     flexShrink: 1,
     paddingLeft: 5,
+    // 车机上标题贴在栏顶略下一点，歌词紧随其后；不要用 justifyContent: center，
+    // 否则标题会整体下移，歌词被推到系统导航栏下面。
+    paddingTop: isCarScreen ? 2 : 0,
     height: '100%',
     // justifyContent: 'space-evenly',
     // height: 48,

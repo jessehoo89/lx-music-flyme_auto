@@ -9,7 +9,7 @@ import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 import { COMPONENT_IDS } from '@/config/constant'
 import { usePageVisible } from '@/store/common/hook'
-import { scaleSizeH, scaleSizeW, scaleSizeWR } from '@/utils/pixelRatio'
+import { isCarScreen, scaleSizeH, scaleSizeW, scaleSizeWR } from '@/utils/pixelRatio'
 import { useBufferProgress } from '@/plugins/player'
 import { useSettingValue } from '@/store/setting/hook'
 
@@ -97,11 +97,12 @@ const styles = createStyle({
 const stylesRaw = StyleSheet.create({
   container: {
     // height: 16,
-    // 上游 32，多出来的空白让进度条离标题很远，收到 18
-    maxHeight: scaleSizeH(18),
-    flexGrow: 1,
+    // 车机端固定为一行歌词的高度，避免 flex 拉伸后把歌词推到标题很远的下方
+    height: isCarScreen ? scaleSizeH(22) : undefined,
+    maxHeight: scaleSizeH(22),
+    flexGrow: isCarScreen ? 0 : 1,
     flexShrink: 0,
-    paddingTop: PADDING_TOP,
+    paddingTop: isCarScreen ? 0 : PADDING_TOP,
     paddingHorizontal: scaleSizeW(3),
     flexDirection: 'row',
     alignItems: 'center',

@@ -9,6 +9,7 @@ import playerState from '@/store/player/state'
 import Text from '@/components/common/Text'
 import { LIST_IDS } from '@/config/constant'
 import { createStyle, formatMusicName } from '@/utils/tools'
+import { isCarScreen } from '@/utils/pixelRatio'
 
 
 export default ({ isHome }: { isHome: boolean }) => {
@@ -40,7 +41,7 @@ export default ({ isHome }: { isHome: boolean }) => {
   // console.log(playMusicInfo)
   return (
     <TouchableOpacity style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Text color={theme['c-font-label']} numberOfLines={1}>{title}</Text>
+      <Text color={theme['c-font-label']} style={isCarScreen ? styles.carTitle : undefined} numberOfLines={1}>{title}</Text>
     </TouchableOpacity>
   )
 }
@@ -66,6 +67,11 @@ export default ({ isHome }: { isHome: boolean }) => {
 // }
 
 const styles = createStyle({
+  carTitle: {
+    includeFontPadding: false,
+    // createStyle 会再按字号缩放一次，这里必须传设计稿单位 18，不能传 scaleSizeH(18)
+    lineHeight: 18,
+  },
   container: {
     width: '100%',
     paddingHorizontal: 2,
