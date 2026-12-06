@@ -30,6 +30,10 @@ const Content = memo(({ title, newVersionInfo }: {
 }) => {
   const t = useI18n()
 
+  const latestVersion = newVersionInfo
+    ? `${newVersionInfo.version}${newVersionInfo.versionCode != null ? ` (${newVersionInfo.versionCode})` : ''}`
+    : '-'
+
   const history = useMemo(() => {
     if (!newVersionInfo?.history) return []
     let arr = []
@@ -45,8 +49,8 @@ const Content = memo(({ title, newVersionInfo }: {
     <View style={styles.main}>
       <Text style={styles.title}>{title}</Text>
       <ScrollView style={styles.content} keyboardShouldPersistTaps={'always'}>
-        <Text style={styles.label}>{t('version_label_latest_ver')}{newVersionInfo?.version ?? '-'}</Text>
-        <Text style={styles.label}>{t('version_label_current_ver')}{currentVer}</Text>
+        <Text style={styles.label}>{t('version_label_latest_ver')}{latestVersion}</Text>
+        <Text style={styles.label}>{t('version_label_current_ver')}{currentVer} ({currentVersionCode})</Text>
         {
           newVersionInfo?.desc
             ? (
