@@ -3,6 +3,9 @@ package cn.toside.music.mobile.car;
 import android.app.PendingIntent;
 import android.net.Uri;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 归一化后的"正在播放"模型。
  *
@@ -22,6 +25,13 @@ public final class NowPlaying {
     public static volatile String lyricLine = null;
     public static volatile String appIcon = null;
     public static volatile PendingIntent launchIntent = null;
+    /** 当前曲目的稳定 id，优先用于 uuid。 */
+    public static volatile String mediaId = "";
+    public static volatile boolean collected = false;
+    public static volatile boolean supportCollect = true;
+    public static volatile int positionInQueue = 0;
+    /** 当前播放队列，由 RN 层全量推送。 */
+    public static volatile List<NativeMedia.Item> playlist = new ArrayList<>();
 
     private NowPlaying() {
     }
@@ -31,6 +41,8 @@ public final class NowPlaying {
      * title 现在存的是歌名（歌词行单独放在 lyricLine），所以这里不会每秒抖动。
      */
     public static String uuid() {
+        String id = mediaId;
+        if (id != null && id.length() > 0) return id;
         String t = title;
         String a = artist;
         if (t == null || t.length() == 0) return "proxy-empty";
@@ -57,5 +69,10 @@ public final class NowPlaying {
         artwork = null;
         lyric = null;
         lyricLine = null;
+        mediaId = "";
+        collected = false;
+        supportCollect = true;
+        positionInQueue = 0;
+        playlist = new ArrayList<>();
     }
 }

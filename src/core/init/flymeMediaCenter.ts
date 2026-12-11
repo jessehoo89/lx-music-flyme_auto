@@ -1,7 +1,9 @@
 import { flymeMediaCenter } from '@/utils/nativeModules/flymeMediaCenter'
 import playerState from '@/store/player/state'
 import { addLrcPlayHook } from '@/plugins/lyric'
-import { pause, play, playNext, playPrev } from '@/core/player/player'
+import { pause, play, playNext, playPrev, collectMusic, uncollectMusic, playListById } from '@/core/player/player'
+import { getListMusicSync } from '@/utils/listManage'
+import { LIST_IDS } from '@/config/constant'
 
 /**
  * 让 LX Music 自己成为车机媒体中心音源。
@@ -18,8 +20,31 @@ const handleLyricLine = (_line: number, text: string) => {
   flymeMediaCenter.updateLyricLine(currentLyricLine)
 }
 
+const toSeconds = (v: any) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0
+  if (typeof v === 'string') {
+    if (v.includes(':')) {
+      const parts = v.split(':').map(Number)
+      if (parts.length === 2 && parts.every(n => Number.isFinite(n))) return parts[0] * 60 + parts[1]
+      if (parts.length === 3 && parts.every(n => Number.isFinite(n))) return parts[0] * 3600 + parts[1] * 60 + parts[2]
+    }
+    const n = Number(v)
+    return Number.isFinite(n) ? n : 0
+  }
+  return 0
+}
+
 const buildState = () => {
   const info = playerState.musicInfo
+  const currentId = info.id ?? ''
+  const listId = playerState.playInfo.playerListId ?? playerState.playMusicInfo.listId
+  const sourceList = getListMusicSync(listId)
+  const playlist = sourceList.length
+    ? sourceList
+    : (playerState.playedList ?? []).map(item => item.musicInfo).filter(Boolean)
+  const currentIndex = playlist.findIndex(m => m?.id === currentId)
+  const loveList = getListMusicSync(LIST_IDS.LOVE)
+  const collected = !!currentId && loveList.some(m => m.id === currentId)
   return {
     title: info.name ?? '',
     artist: info.singer ?? '',
@@ -30,6 +55,22 @@ const buildState = () => {
     playing: !!playerState.isPlay,
     lyric: info.lrc ?? '',
     lyricLine: currentLyricLine,
+    mediaId: currentId,
+    collected,
+    supportCollect: true,
+    positionInQueue: currentIndex >= 0 ? currentIndex : 0,
+    playlist: playlist.map(m => {
+      const any = m as any
+      return {
+        id: any?.id ?? '',
+        name: any?.name ?? '',
+        singer: any?.singer ?? '',
+        album: any?.album ?? '',
+        pic: any?.pic ?? any?.meta?.picUrl ?? '',
+        interval: toSeconds(any?.interval),
+        listId: listId ?? '',
+      }
+    }),
   }
 }
 
@@ -48,7 +89,7 @@ const pushLyric = () => {
   pushState()
 }
 
-const handleAction = (action: string) => {
+const handleAction = (action: string, event?: { uuid?: string; id?: string; index?: number }) => {
   switch (action) {
     case 'play':
       play()
@@ -62,6 +103,31 @@ const handleAction = (action: string) => {
     case 'previous':
       void playPrev()
       break
+    case 'collect':
+      collectMusic()
+      setTimeout(pushState, 300)
+      break
+    case 'uncollect':
+      uncollectMusic()
+      setTimeout(pushState, 300)
+      break
+    case 'playIndex': {
+      const index = event?.index ?? -1
+      const listId = playerState.playInfo.playerListId ?? playerState.playMusicInfo.listId
+      const list = getListMusicSync(listId)
+      const music = list[index]
+      if (listId && music?.id) void playListById(listId, music.id)
+      break
+    }
+    case 'playById': {
+      const id = event?.id
+      if (!id) break
+      const listId = playerState.playInfo.playerListId ?? playerState.playMusicInfo.listId
+      const list = getListMusicSync(listId)
+      const music = list.find(m => m.id === id)
+      if (listId && music?.id) void playListById(listId, music.id)
+      break
+    }
     default:
       break
   }
@@ -79,6 +145,9 @@ export default async() => {
   global.state_event.on('playMusicInfoChanged', () => pushState())
   global.state_event.on('playStateChanged', () => pushState())
   global.state_event.on('playProgressChanged', () => pushProgress())
+  global.state_event.on('playPlayedListChanged', () => pushState())
+  global.state_event.on('playInfoChanged', () => pushState())
+  global.app_event.on('myListMusicUpdate', () => pushState())
 
   // 命令总线：切歌、封面异步就绪、整篇歌词就绪
   global.app_event.on('musicToggled', () => pushState())

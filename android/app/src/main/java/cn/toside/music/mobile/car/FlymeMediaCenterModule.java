@@ -1,5 +1,6 @@
 package cn.toside.music.mobile.car;
 
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -9,9 +10,14 @@ import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
+import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
+import com.facebook.react.bridge.ReadableType;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.modules.core.DeviceEventManagerModule;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * LX Music 自己的 RN 层与车机媒体中心之间的桥。
@@ -47,6 +53,22 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
 
     /** 由 NativeMusicClient 在 Binder 线程调用（媒体中心下发控制动作）。 */
     public static void emit(String action) {
+        emitAction(action, null, -1, null);
+    }
+
+    public static void emitCollect(boolean collect, String uuid) {
+        emitAction(collect ? "collect" : "uncollect", uuid, -1, null);
+    }
+
+    public static void emitPlayIndex(int index) {
+        emitAction("playIndex", null, index, null);
+    }
+
+    public static void emitPlayById(String id) {
+        emitAction("playById", null, -1, id);
+    }
+
+    private static void emitAction(String action, String uuid, int index, String id) {
         FlymeMediaCenterModule m = instance;
         if (m == null) {
             ProxyConfig.log("[bridge] 控制动作 " + action + " 到达时 RN 桥尚未就绪");
@@ -54,6 +76,9 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
         }
         WritableMap params = Arguments.createMap();
         params.putString("action", action);
+        if (uuid != null) params.putString("uuid", uuid);
+        if (id != null) params.putString("id", id);
+        if (index >= 0) params.putInt("index", index);
         try {
             m.reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
                     .emit(EVENT_ACTION, params);
@@ -68,7 +93,74 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
     }
 
     private static double dbl(ReadableMap m, String key) {
-        return m.hasKey(key) && !m.isNull(key) ? m.getDouble(key) : 0d;
+        if (!m.hasKey(key) || m.isNull(key)) return 0d;
+        try {
+            ReadableType type = m.getType(key);
+            if (type == ReadableType.Number) return m.getDouble(key);
+            if (type == ReadableType.String) return parseDuration(m.getString(key));
+        } catch (Throwable ignored) {
+        }
+        return 0d;
+    }
+
+    /** 兼容 "04:57"、""、数字字符串等不同来源的时长格式。 */
+    private static double parseDuration(String s) {
+        if (s == null || s.length() == 0) return 0d;
+        try {
+            if (s.contains(":")) {
+                String[] parts = s.split(":");
+                if (parts.length == 2) {
+                    return Double.parseDouble(parts[0]) * 60d + Double.parseDouble(parts[1]);
+                }
+                if (parts.length == 3) {
+                    return Double.parseDouble(parts[0]) * 3600d
+                            + Double.parseDouble(parts[1]) * 60d
+                            + Double.parseDouble(parts[2]);
+                }
+            }
+            return Double.parseDouble(s);
+        } catch (Throwable ignored) {
+            return 0d;
+        }
+    }
+
+    private static Uri uri(String s) {
+        if (s == null || s.length() == 0) return null;
+        try {
+            return Uri.parse(s);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static List<NativeMedia.Item> readPlaylist(ReadableArray arr) {
+        List<NativeMedia.Item> out = new ArrayList<NativeMedia.Item>();
+        if (arr == null) return out;
+        for (int i = 0; i < arr.size(); i++) {
+            ReadableMap m = arr.getMap(i);
+            if (m == null) continue;
+            NativeMedia.Item it = new NativeMedia.Item();
+            String id = str(m, "id");
+            it.uuid = id;
+            it.mediaId = id;
+            it.title = str(m, "name");
+            it.artist = str(m, "singer");
+            it.album = str(m, "album");
+            it.duration = (long) (dbl(m, "interval") * 1000d);
+            it.positionInQueue = i;
+            it.sourceType = ProxyConfig.SOURCE_ONLINE;
+            it.playingMediaListId = NativeUplink.LIST_ID;
+            it.playingMediaListType = ProxyConfig.SOURCE_ONLINE;
+            it.artWork = uri(str(m, "pic"));
+            it.categoryStr = "";
+            it.subCategoryStr = "";
+            it.mediaCp = "";
+            it.targetType = "";
+            it.supportCollect = 1;
+            it.collected = 0;
+            out.add(it);
+        }
+        return out;
     }
 
     @ReactMethod
@@ -97,6 +189,19 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
         NowPlaying.playing = state.hasKey("playing") && !state.isNull("playing")
                 && state.getBoolean("playing");
         NowPlaying.positionMs = (long) dbl(state, "position");
+        NowPlaying.mediaId = str(state, "mediaId");
+        NowPlaying.collected = state.hasKey("collected") && !state.isNull("collected")
+                && state.getBoolean("collected");
+        NowPlaying.supportCollect = !state.hasKey("supportCollect") || state.isNull("supportCollect")
+                || state.getBoolean("supportCollect");
+        NowPlaying.positionInQueue = state.hasKey("positionInQueue") && !state.isNull("positionInQueue")
+                ? state.getInt("positionInQueue") : 0;
+        if (state.hasKey("playlist") && !state.isNull("playlist")) {
+            NowPlaying.playlist = readPlaylist(state.getArray("playlist"));
+        }
+        ProxyConfig.log("[state] playlist=" + NowPlaying.playlist.size()
+                + " collected=" + NowPlaying.collected
+                + " index=" + NowPlaying.positionInQueue);
         if (state.hasKey("lyric")) NowPlaying.lyric = str(state, "lyric");
         if (state.hasKey("lyricLine")) NowPlaying.lyricLine = str(state, "lyricLine");
         MediaCenterBridge.onPositionAnchor(NowPlaying.positionMs, 1f);

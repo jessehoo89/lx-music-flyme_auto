@@ -115,6 +115,8 @@ public final class NativeMusicClient {
     private static final int I_GET_VIP = 31;
     private static final int I_GET_PLAYING_MEDIA_LIST_TYPE = 32;
     private static final int I_GET_PLAYER_INTENT = 33;
+    private static final int I_GET_DISPLAY_ID = 34;
+    private static final int I_GET_DISPLAY_NAME = 35;
 
     /**
      * 播放状态枚举 —— 这是媒体中心自己的取值，**不是** MediaSession.PlaybackState：
@@ -259,11 +261,17 @@ public final class NativeMusicClient {
                     reply.writeLong(NowPlaying.durationMs);
                     return true;
                 case I_GET_POSITION_IN_QUEUE:
+                    reply.writeNoException();
+                    reply.writeInt(NowPlaying.positionInQueue);
+                    return true;
                 case I_GET_RADIO_MODE:
                 case I_GET_VIP:
-                case I_GET_PLAYING_MEDIA_LIST_TYPE:
                     reply.writeNoException();
                     reply.writeInt(0);
+                    return true;
+                case I_GET_PLAYING_MEDIA_LIST_TYPE:
+                    reply.writeNoException();
+                    reply.writeInt(ProxyConfig.SOURCE_ONLINE);
                     return true;
                 case I_GET_SOURCE_TYPE:
                     reply.writeNoException();
@@ -303,7 +311,13 @@ public final class NativeMusicClient {
                     reply.writeInt(0);
                     return true;
                 case I_IS_SUPPORT_COLLECT:
+                    reply.writeNoException();
+                    writeBool(reply, true);
+                    return true;
                 case I_IS_COLLECTED:
+                    reply.writeNoException();
+                    writeBool(reply, NowPlaying.collected);
+                    return true;
                 case I_IS_SUPPORT_DOWNLOAD:
                 case I_IS_DOWNLOADED:
                 case I_IS_SUPPORT_LOOP_MODE_SWITCH:
@@ -336,6 +350,15 @@ public final class NativeMusicClient {
                 case I_GET_PLAYER_INTENT:
                     reply.writeNoException();
                     writePending(reply, NowPlaying.launchIntent);
+                    return true;
+                case I_GET_DISPLAY_ID:
+                    reply.writeNoException();
+                    reply.writeInt(0);
+                    return true;
+                case I_GET_DISPLAY_NAME:
+                    // 车机固件新增的 35：先按字符串返回空值观察 MediaHub 反应。
+                    reply.writeNoException();
+                    reply.writeString("");
                     return true;
                 default:
                     // 车机固件的接口版本可能比我们已知的更新（实测出现过 34/35）。
@@ -402,7 +425,7 @@ public final class NativeMusicClient {
                     }
                     notePull("getPlaylist");
                     reply.writeNoException();
-                    reply.writeTypedList(new ArrayList<Parcelable>());
+                    NativeMedia.writeItemList(reply, NativeUplink.items());
                     return true;
                 }
                 case C_GET_CONTENT_LIST:
@@ -563,24 +586,28 @@ public final class NativeMusicClient {
                     return true;
                 }
                 case C_ON_MEDIA_SELECTED_PLAY: {
+                    String uuid = null;
                     try {
                         data.readInt();
-                        data.readString();
+                        uuid = data.readString();
                     } catch (Throwable ignored) {
                     }
-                    noteCmd(code, "onMediaSelectedPlay");
+                    noteCmd(code, "onMediaSelectedPlay uuid=" + uuid);
+                    FlymeMediaCenterModule.emitPlayById(uuid);
                     reply.writeNoException();
                     writeBool(reply, true);
                     return true;
                 }
                 case C_SELECT_LIST_MEDIA_PLAY: {
+                    int index = -1;
                     try {
                         data.readInt();
-                        data.readInt();
+                        index = data.readInt();
                         data.readString();
                     } catch (Throwable ignored) {
                     }
-                    noteCmd(code, "selectListMediaPlay");
+                    noteCmd(code, "selectListMediaPlay index=" + index);
+                    FlymeMediaCenterModule.emitPlayIndex(index);
                     reply.writeNoException();
                     writeBool(reply, true);
                     return true;
@@ -592,35 +619,52 @@ public final class NativeMusicClient {
                     writeBool(reply, false);
                     return true;
                 case C_CTRL_COLLECT_BY_UUID: {
+                    String uuid = null;
+                    int collect = 0;
                     try {
                         data.readInt();
-                        data.readString();
-                        data.readInt();
+                        uuid = data.readString();
+                        collect = data.readInt();
                     } catch (Throwable ignored) {
                     }
-                    noteCmd(code, "ctrlCollectByUUID");
+                    noteCmd(code, "ctrlCollectByUUID uuid=" + uuid + " collect=" + collect);
+                    FlymeMediaCenterModule.emitCollect(collect != 0, uuid);
                     reply.writeNoException();
                     return true;
                 }
                 case C_CTRL_COLLECT: {
+                    int collect = 0;
                     try {
                         data.readInt();
-                        data.readInt();
+                        collect = data.readInt();
                     } catch (Throwable ignored) {
                     }
-                    noteCmd(code, "ctrlCollect");
+                    noteCmd(code, "ctrlCollect collect=" + collect);
+                    FlymeMediaCenterModule.emitCollect(collect != 0, null);
                     reply.writeNoException();
-                    reply.writeInt(-1);
+                    reply.writeInt(0);
                     return true;
                 }
-                case C_ON_COLLECT:
+                case C_ON_COLLECT: {
+                    int collect = 0;
+                    try {
+                        data.readInt();
+                        collect = data.readInt();
+                    } catch (Throwable ignored) {
+                    }
+                    noteCmd(code, "onCollect collect=" + collect);
+                    FlymeMediaCenterModule.emitCollect(collect != 0, null);
+                    reply.writeNoException();
+                    writeBool(reply, true);
+                    return true;
+                }
                 case C_ON_DOWNLOAD: {
                     try {
                         data.readInt();
                         data.readInt();
                     } catch (Throwable ignored) {
                     }
-                    noteCmd(code, "onCollect/onDownload");
+                    noteCmd(code, "onDownload（不支持，返回 false）");
                     reply.writeNoException();
                     writeBool(reply, false);
                     return true;

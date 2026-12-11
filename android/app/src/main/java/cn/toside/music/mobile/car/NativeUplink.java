@@ -117,11 +117,89 @@ public final class NativeUplink {
         }
     }
 
-    private static List<NativeMedia.Item> items() {
+    static List<NativeMedia.Item> items() {
         List<NativeMedia.Item> out = new ArrayList<NativeMedia.Item>();
+        List<NativeMedia.Item> source = NowPlaying.playlist;
+        if (source != null && !source.isEmpty()) {
+            boolean foundCurrent = false;
+            for (int i = 0; i < source.size(); i++) {
+                NativeMedia.Item base = source.get(i);
+                if (base == null) continue;
+                NativeMedia.Item it = copyItem(base);
+                it.positionInQueue = i;
+                it.playingMediaListId = LIST_ID;
+                it.playingMediaListType = SOURCE;
+                it.supportCollect = 1;
+                if (isCurrent(it)) {
+                    foundCurrent = true;
+                    fillCurrent(it);
+                }
+                out.add(it);
+            }
+            if (!foundCurrent && NowPlaying.title != null && NowPlaying.title.length() > 0) {
+                out.add(item());
+            }
+            if (!out.isEmpty()) return out;
+        }
         if (NowPlaying.title == null || NowPlaying.title.length() == 0) return out;
         out.add(item());
         return out;
+    }
+
+    private static boolean isCurrent(NativeMedia.Item it) {
+        String id = NowPlaying.mediaId;
+        if (id != null && id.length() > 0) return id.equals(it.mediaId);
+        return NowPlaying.uuid().equals(it.uuid);
+    }
+
+    private static void fillCurrent(NativeMedia.Item it) {
+        it.uuid = NowPlaying.uuid();
+        it.mediaId = NowPlaying.mediaId == null || NowPlaying.mediaId.length() == 0
+                ? it.uuid : NowPlaying.mediaId;
+        it.title = NowPlaying.title;
+        it.artist = NowPlaying.artist;
+        it.album = NowPlaying.album;
+        it.duration = NowPlaying.durationMs;
+        it.positionInQueue = NowPlaying.positionInQueue;
+        it.lyricContent = NowPlaying.lyric;
+        it.artWork = NowPlaying.artworkUri();
+        it.supportCollect = 1;
+        it.collected = NowPlaying.collected ? 1 : 0;
+    }
+
+    private static NativeMedia.Item copyItem(NativeMedia.Item src) {
+        NativeMedia.Item it = new NativeMedia.Item();
+        it.uuid = src.uuid;
+        it.title = src.title;
+        it.artist = src.artist;
+        it.album = src.album;
+        it.author = src.author;
+        it.composer = src.composer;
+        it.description = src.description;
+        it.subtitle = src.subtitle;
+        it.rating = src.rating;
+        it.year = src.year;
+        it.duration = src.duration;
+        it.positionInQueue = src.positionInQueue;
+        it.albumIndex = src.albumIndex;
+        it.categoryStr = src.categoryStr;
+        it.subCategoryStr = src.subCategoryStr;
+        it.mediaId = src.mediaId;
+        it.mediaCp = src.mediaCp;
+        it.targetType = src.targetType;
+        it.sourceType = src.sourceType;
+        it.mediaPath = src.mediaPath;
+        it.lyricContent = src.lyricContent;
+        it.lyric = src.lyric;
+        it.artWork = src.artWork;
+        it.radioFrequency = src.radioFrequency;
+        it.radioStationName = src.radioStationName;
+        it.vip = src.vip;
+        it.playingMediaListId = src.playingMediaListId;
+        it.playingMediaListType = src.playingMediaListType;
+        it.supportCollect = src.supportCollect;
+        it.collected = src.collected;
+        return it;
     }
 
     private static NativeMedia.Item item() {
@@ -132,16 +210,19 @@ public final class NativeUplink {
         it.album = NowPlaying.album;
         it.duration = NowPlaying.durationMs;
         it.sourceType = SOURCE;
-        it.mediaId = NowPlaying.uuid();
+        it.mediaId = NowPlaying.mediaId == null || NowPlaying.mediaId.length() == 0
+                ? it.uuid : NowPlaying.mediaId;
         it.playingMediaListId = LIST_ID;
         it.playingMediaListType = SOURCE;
-        it.positionInQueue = 0;
+        it.positionInQueue = NowPlaying.positionInQueue;
         it.lyricContent = NowPlaying.lyric;
         it.artWork = NowPlaying.artworkUri();
         it.categoryStr = "";
         it.subCategoryStr = "";
         it.mediaCp = "";
         it.targetType = "";
+        it.supportCollect = 1;
+        it.collected = NowPlaying.collected ? 1 : 0;
         return it;
     }
 }

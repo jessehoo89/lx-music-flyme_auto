@@ -14,6 +14,26 @@ export interface FlymePlayState {
   playing: boolean
   lyric?: string
   lyricLine?: string
+  mediaId?: string
+  collected?: boolean
+  supportCollect?: boolean
+  positionInQueue?: number
+  playlist?: Array<{
+    id: string
+    name: string
+    singer: string
+    album: string
+    pic?: string | null
+    interval?: number
+    listId?: string
+  }>
+}
+
+export interface FlymeAction {
+  action: string
+  uuid?: string
+  id?: string
+  index?: number
 }
 
 let emitter: NativeEventEmitter | null = null
@@ -47,11 +67,11 @@ export const flymeMediaCenter = {
   },
 
   /** 媒体中心下发的播放/暂停/上一首/下一首。返回取消订阅函数。 */
-  onAction(handler: (action: string) => void): () => void {
+  onAction(handler: (action: string, event: FlymeAction) => void): () => void {
     if (!available) return () => {}
     if (!emitter) emitter = new NativeEventEmitter(mod)
-    const sub = emitter.addListener('FlymeMediaCenterAction', (e: { action: string }) => {
-      if (e && typeof e.action === 'string') handler(e.action)
+    const sub = emitter.addListener('FlymeMediaCenterAction', (e: FlymeAction) => {
+      if (e && typeof e.action === 'string') handler(e.action, e)
     })
     return () => sub.remove()
   },
