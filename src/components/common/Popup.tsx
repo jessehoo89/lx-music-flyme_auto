@@ -8,6 +8,7 @@ import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
 import { useStatusbarHeight } from '@/store/common/hook'
+import { scaleSizeW } from '@/utils/pixelRatio'
 
 const styles = createStyle({
   centeredView: {
@@ -54,6 +55,10 @@ export interface PopupProps {
   closeBtn?: boolean
   position?: 'top' | 'left' | 'right' | 'bottom'
   title?: string
+  /**
+   * 自定义面板宽度（dp），不传则用默认百分比宽度
+   */
+  panelWidth?: number
   children: React.ReactNode
 }
 
@@ -68,6 +73,7 @@ export default forwardRef<PopupType, PopupProps>(({
   closeBtn = true,
   position = 'bottom',
   title = '',
+  panelWidth,
   children,
 }: PopupProps, ref) => {
   const theme = useTheme()
@@ -171,7 +177,7 @@ export default forwardRef<PopupType, PopupProps>(({
   return (
     <Modal onHide={onHide} keyHide={keyHide} bgHide={bgHide} bgColor="rgba(50,50,50,.2)" ref={modalRef}>
       <View style={{ ...styles.centeredView, ...centeredViewStyle, paddingBottom: keyboardShown ? keyboardHeight : 0 }}>
-        <View style={{ ...styles.modalView, ...modalViewStyle, backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => true}>
+        <View style={{ ...styles.modalView, ...modalViewStyle, ...(panelWidth ? { width: scaleSizeW(panelWidth), minWidth: scaleSizeW(panelWidth), maxWidth: scaleSizeW(panelWidth) } : null), backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => true}>
           <View style={styles.header}>
             <Text size={13} style={styles.title} numberOfLines={1}>{title}</Text>
             {closeBtnComponent}

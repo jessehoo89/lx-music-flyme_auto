@@ -1,8 +1,21 @@
+import { useRef } from 'react'
 import { createStyle } from '@/utils/tools'
 import { View } from 'react-native'
+import PlayQueue, { type PlayQueueType } from '@/screens/PlayDetail/components/PlayQueue'
+import Btn from './Btn'
 import PlayModeBtn from './PlayModeBtn'
 import MusicAddBtn from './MusicAddBtn'
 import TimeoutExitBtn from './TimeoutExitBtn'
+
+const PlayQueueBtn = () => {
+  const queueRef = useRef<PlayQueueType>(null)
+  return (
+    <>
+      <Btn icon="menu" onPress={() => { queueRef.current?.show() }} />
+      <PlayQueue ref={queueRef} />
+    </>
+  )
+}
 
 export default () => {
   return (
@@ -10,6 +23,7 @@ export default () => {
       <TimeoutExitBtn />
       <MusicAddBtn />
       <PlayModeBtn />
+      <PlayQueueBtn />
     </View>
   )
 }
