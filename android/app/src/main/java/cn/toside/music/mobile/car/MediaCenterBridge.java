@@ -51,6 +51,11 @@ public final class MediaCenterBridge {
     private static float speed = 1f;
     private static boolean nativeInitStarted;
 
+    private static volatile long seekGuardTargetMs = -1L;
+    private static volatile long seekGuardUntilTs = 0L;
+    private static final long SEEK_GUARD_MS = 1200L;
+    private static final long SEEK_GUARD_TOLERANCE_MS = 2500L;
+
     /**
      * 最近一次"媒体中心把播放焦点切给别的音源"的时刻（elapsedRealtime）。
      * 从落雪切到 QQ/蓝牙时服务端会推 onMediaCenterFocusChanged(别人的包名)，
@@ -228,6 +233,42 @@ public final class MediaCenterBridge {
         posAnchorMs = posMs;
         posAnchorTs = SystemClock.elapsedRealtime();
         speed = sp > 0 ? sp : 1f;
+    }
+
+    /** 车机拖动进度条：先落地本地锚点与防回弹窗口，再通知 RN 执行真实 seek，并在主线程补推一次进度。 */
+    public static void onCarSeek(long posMs) {
+        long clamped = Math.max(0L, posMs);
+        if (NowPlaying.durationMs > 0L && clamped > NowPlaying.durationMs) {
+            clamped = NowPlaying.durationMs;
+        }
+        NowPlaying.positionMs = clamped;
+        onPositionAnchor(clamped, speed);
+        seekGuardTargetMs = clamped;
+        seekGuardUntilTs = SystemClock.elapsedRealtime() + SEEK_GUARD_MS;
+        ProxyConfig.log("[seek] 车机拖动进度 -> " + clamped + "ms (duration=" + NowPlaying.durationMs + "ms)");
+        FlymeMediaCenterModule.emitSeek(clamped);
+        final long target = clamped;
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (ready && token != null) {
+                    NativeUplink.pushProgress(target);
+                }
+            }
+        });
+    }
+
+    static boolean shouldIgnoreStaleProgress(long posMs) {
+        long now = SystemClock.elapsedRealtime();
+        if (seekGuardTargetMs >= 0L && now < seekGuardUntilTs) {
+            return Math.abs(posMs - seekGuardTargetMs) > SEEK_GUARD_TOLERANCE_MS;
+        }
+        return false;
+    }
+
+    static void clearSeekGuard() {
+        seekGuardUntilTs = 0L;
+        seekGuardTargetMs = -1L;
     }
 
     static void onControllerReady(MediaController c) {
@@ -481,6 +522,7 @@ public final class MediaCenterBridge {
 
     /** 目标 App 切歌/退出时清空，避免卡片残留上一首。 */
     public static void clear() {
+        clearSeekGuard();
         NowPlaying.reset();
         pushState();
     }

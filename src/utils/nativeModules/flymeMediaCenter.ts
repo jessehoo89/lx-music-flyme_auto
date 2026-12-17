@@ -34,6 +34,7 @@ export interface FlymeAction {
   uuid?: string
   id?: string
   index?: number
+  position?: number
 }
 
 let emitter: NativeEventEmitter | null = null

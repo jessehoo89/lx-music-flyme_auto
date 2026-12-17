@@ -6,6 +6,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
 
+import org.json.JSONObject;
+
 /**
  * 媒体中心全链路：注册 / 焦点 / 恢复回调 —— 只用 Android 公开 API。
  *
@@ -39,6 +41,10 @@ public final class NativeFull {
     /** IStateRecoverApiSvc 的 transaction code（其余 2=注销意图 3/4=取恢复数据 6=完成）。 */
     private static final int S_REGISTER_RECOVERY_INTENT = 1;
     private static final int S_SET_RECOVERY_CALLBACK = 5;
+
+    private static final int EX_TX_ON_ACTION = 1;
+    private static final int EX_TX_ON_EX_ACTION = 2;
+    private static final int EX_ACTION_SEEK = 5;
 
     private static volatile MediaCenterSvcProxy svc;
     private static volatile IBinder stateSvc;
@@ -272,8 +278,8 @@ public final class NativeFull {
     }
 
     /**
-     * registerEx 的扩展动作回调：1=onAction → String，2=onExAction → IExContent。
-     * 本项目未声明收藏/下载能力，统一返回 null / 空对象。
+     * registerEx 的扩展动作回调：1=onAction → String（其中 actionType=5 为车机媒体中心拖动进度条 seek），
+     * 2=onExAction → IExContent。
      */
     private static final class ExCallback extends Binder {
 
@@ -294,14 +300,49 @@ public final class NativeFull {
                 } catch (Throwable ignored) {
                 }
             }
+            if (code == EX_TX_ON_ACTION && data != null) {
+                try {
+                    int actionType = data.readInt();
+                    String arg2 = data.readString();
+                    String arg3 = data.readString();
+                    data.readStrongBinder();
+                    ProxyConfig.log("[ex] onAction type=" + actionType + " arg2=" + arg2 + " arg3=" + arg3);
+                    if (actionType == EX_ACTION_SEEK) {
+                        long posMs = parseSeekProgressMs(arg3);
+                        if (posMs >= 0L) {
+                            MediaCenterBridge.onCarSeek(posMs);
+                        }
+                    }
+                } catch (Throwable t) {
+                    ProxyConfig.log("[ex] onAction 解析异常: " + t);
+                }
+            } else if (code == EX_TX_ON_EX_ACTION) {
+                ProxyConfig.log("[ex] onExAction (未处理)");
+            }
             if (reply == null) return true;
             reply.writeNoException();
-            if (code == 1) {
+            if (code == EX_TX_ON_ACTION) {
                 reply.writeString(null);
             } else {
                 reply.writeInt(0);   // IExContent = null
             }
             return true;
         }
+    }
+
+    private static long parseSeekProgressMs(String raw) {
+        if (raw == null) return -1L;
+        try {
+            JSONObject obj = new JSONObject(raw);
+            if (obj.has("progress")) {
+                return obj.optLong("progress", -1L);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (Throwable ignored) {
+        }
+        return -1L;
     }
 }

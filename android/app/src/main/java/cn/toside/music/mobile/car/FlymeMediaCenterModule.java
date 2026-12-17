@@ -53,22 +53,26 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
 
     /** 由 NativeMusicClient 在 Binder 线程调用（媒体中心下发控制动作）。 */
     public static void emit(String action) {
-        emitAction(action, null, -1, null);
+        emitAction(action, null, -1, null, -1L);
     }
 
     public static void emitCollect(boolean collect, String uuid) {
-        emitAction(collect ? "collect" : "uncollect", uuid, -1, null);
+        emitAction(collect ? "collect" : "uncollect", uuid, -1, null, -1L);
     }
 
     public static void emitPlayIndex(int index) {
-        emitAction("playIndex", null, index, null);
+        emitAction("playIndex", null, index, null, -1L);
     }
 
     public static void emitPlayById(String id) {
-        emitAction("playById", null, -1, id);
+        emitAction("playById", null, -1, id, -1L);
     }
 
-    private static void emitAction(String action, String uuid, int index, String id) {
+    public static void emitSeek(long positionMs) {
+        emitAction("seek", null, -1, null, positionMs);
+    }
+
+    private static void emitAction(String action, String uuid, int index, String id, long positionMs) {
         FlymeMediaCenterModule m = instance;
         if (m == null) {
             ProxyConfig.log("[bridge] 控制动作 " + action + " 到达时 RN 桥尚未就绪");
@@ -79,6 +83,7 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
         if (uuid != null) params.putString("uuid", uuid);
         if (id != null) params.putString("id", id);
         if (index >= 0) params.putInt("index", index);
+        if (positionMs >= 0L) params.putDouble("position", (double) positionMs);
         try {
             m.reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
                     .emit(EVENT_ACTION, params);
@@ -181,6 +186,10 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
     /** 播放状态、曲目、封面、歌词一次性更新。 */
     @ReactMethod
     public void updateState(ReadableMap state) {
+        String newMediaId = str(state, "mediaId");
+        if (!newMediaId.equals(NowPlaying.mediaId)) {
+            MediaCenterBridge.clearSeekGuard();
+        }
         NowPlaying.title = str(state, "title");
         NowPlaying.artist = str(state, "artist");
         NowPlaying.album = str(state, "album");
@@ -188,8 +197,12 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
         NowPlaying.durationMs = (long) dbl(state, "duration");
         NowPlaying.playing = state.hasKey("playing") && !state.isNull("playing")
                 && state.getBoolean("playing");
-        NowPlaying.positionMs = (long) dbl(state, "position");
-        NowPlaying.mediaId = str(state, "mediaId");
+        long pos = Math.max(0L, (long) dbl(state, "position"));
+        if (!MediaCenterBridge.shouldIgnoreStaleProgress(pos)) {
+            NowPlaying.positionMs = pos;
+            MediaCenterBridge.onPositionAnchor(pos, 1f);
+        }
+        NowPlaying.mediaId = newMediaId;
         NowPlaying.collected = state.hasKey("collected") && !state.isNull("collected")
                 && state.getBoolean("collected");
         NowPlaying.supportCollect = !state.hasKey("supportCollect") || state.isNull("supportCollect")
@@ -204,7 +217,6 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
                 + " index=" + NowPlaying.positionInQueue);
         if (state.hasKey("lyric")) NowPlaying.lyric = str(state, "lyric");
         if (state.hasKey("lyricLine")) NowPlaying.lyricLine = str(state, "lyricLine");
-        MediaCenterBridge.onPositionAnchor(NowPlaying.positionMs, 1f);
         MediaCenterBridge.pushState();
     }
 
@@ -222,8 +234,10 @@ public class FlymeMediaCenterModule extends ReactContextBaseJavaModule {
 
     @ReactMethod
     public void updateProgress(double positionMs) {
-        NowPlaying.positionMs = (long) positionMs;
-        MediaCenterBridge.onPositionAnchor(NowPlaying.positionMs, 1f);
+        long pos = Math.max(0L, (long) positionMs);
+        if (MediaCenterBridge.shouldIgnoreStaleProgress(pos)) return;
+        NowPlaying.positionMs = pos;
+        MediaCenterBridge.onPositionAnchor(pos, 1f);
     }
 
     @ReactMethod

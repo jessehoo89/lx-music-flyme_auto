@@ -1,6 +1,7 @@
-import { flymeMediaCenter } from '@/utils/nativeModules/flymeMediaCenter'
+import { flymeMediaCenter, type FlymeAction } from '@/utils/nativeModules/flymeMediaCenter'
 import playerState from '@/store/player/state'
 import { addLrcPlayHook } from '@/plugins/lyric'
+import { handlePlay as handleLyricPlay } from '@/core/lyric'
 import { pause, play, playNext, playPrev, collectMusic, uncollectMusic, playListById } from '@/core/player/player'
 import { getListMusicSync } from '@/utils/listManage'
 import { LIST_IDS } from '@/config/constant'
@@ -14,6 +15,8 @@ import { LIST_IDS } from '@/config/constant'
 let isInited = false
 /** 当前歌词行由 RN 层歌词播放器直接给出，不依赖「显示蓝牙歌词」开关。 */
 let currentLyricLine = ''
+let lastPushedMediaId = ''
+let lastPushedDurationMs = 0
 
 const handleLyricLine = (_line: number, text: string) => {
   currentLyricLine = text ?? ''
@@ -34,6 +37,14 @@ const toSeconds = (v: any) => {
   return 0
 }
 
+const resolveDurationMs = () => {
+  const maxSec = playerState.progress.maxPlayTime || 0
+  if (maxSec > 0 && Number.isFinite(maxSec)) return Math.round(maxSec * 1000)
+  const raw = playerState.playMusicInfo.musicInfo as any
+  const fallbackSec = toSeconds(raw?.interval ?? raw?.metadata?.musicInfo?.interval)
+  return fallbackSec > 0 ? Math.round(fallbackSec * 1000) : 0
+}
+
 const buildState = () => {
   const info = playerState.musicInfo
   const currentId = info.id ?? ''
@@ -50,7 +61,7 @@ const buildState = () => {
     artist: info.singer ?? '',
     album: info.album ?? '',
     artwork: info.pic ?? '',
-    duration: Math.max(0, (playerState.progress.maxPlayTime || 0) * 1000),
+    duration: resolveDurationMs(),
     position: Math.max(0, (playerState.progress.nowPlayTime || 0) * 1000),
     playing: !!playerState.isPlay,
     lyric: info.lrc ?? '',
@@ -75,10 +86,25 @@ const buildState = () => {
 }
 
 const pushState = () => {
-  flymeMediaCenter.updateState(buildState())
+  const state = buildState()
+  lastPushedMediaId = state.mediaId
+  lastPushedDurationMs = state.duration
+  flymeMediaCenter.updateState(state)
 }
 
 const pushProgress = () => {
+  const currentId = playerState.musicInfo.id ?? ''
+  const durationMs = resolveDurationMs()
+  if (
+    currentId &&
+    durationMs > 0 &&
+    (currentId !== lastPushedMediaId ||
+      lastPushedDurationMs <= 0 ||
+      Math.abs(durationMs - lastPushedDurationMs) >= 1000)
+  ) {
+    pushState()
+    return
+  }
   flymeMediaCenter.updateProgress(
     Math.max(0, (playerState.progress.nowPlayTime || 0) * 1000)
   )
@@ -89,7 +115,7 @@ const pushLyric = () => {
   pushState()
 }
 
-const handleAction = (action: string, event?: { uuid?: string; id?: string; index?: number }) => {
+const handleAction = (action: string, event?: FlymeAction) => {
   switch (action) {
     case 'play':
       play()
@@ -103,6 +129,16 @@ const handleAction = (action: string, event?: { uuid?: string; id?: string; inde
     case 'previous':
       void playPrev()
       break
+    case 'seek': {
+      const posMs = event?.position
+      if (typeof posMs !== 'number' || !Number.isFinite(posMs) || posMs < 0) break
+      const maxSec = resolveDurationMs() / 1000
+      let targetSec = posMs / 1000
+      if (maxSec > 0 && targetSec > maxSec) targetSec = maxSec
+      global.app_event.setProgress(targetSec)
+      if (playerState.isPlay) handleLyricPlay(targetSec * 1000)
+      break
+    }
     case 'collect':
       collectMusic()
       setTimeout(pushState, 300)
