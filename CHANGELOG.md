@@ -9,6 +9,13 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 > 本文件同时记录上游 LX Music 移动版与**车机适配分支（flyme_auto）**的变更。
 > `[Car]` 开头的条目是本分支的改动，按时间倒序排在文件最前；其下为上游原版记录，未做改动。
 
+## [Car] 2026-12-17 — v1.9.4-car.6 媒体中心进度条显示与拖动修复
+
+### 修复
+
+- **媒体中心拖动进度条弹回**：接入 `registerEx` 对应的 `IExCallback.onAction`（`actionType=5`）seek 回调，解析毫秒进度并分发到播放器与歌词播放器；同时在原生层建立 1.2s 防回弹保护窗口并回主线程补推目标进度，消除在途轮询导致的回弹抖动。
+- **媒体中心不自动显示进度条**：切歌时用歌曲元数据 `interval` 兜底上报非零时长，并在 `playProgressChanged` 检测到异步获取的真实时长就绪或变化 ≥ 1s 时自动补推一次 `pushState()`，修复此前 `duration=0` 导致进度条隐藏、需手滑一次才显示的问题。
+
 ## [Car] 2026-11-30 — 合并上游 v1.9.4，更新提示改为车机模式
 
 ### 变更
